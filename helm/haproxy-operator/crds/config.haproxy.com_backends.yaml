@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.21.0
+    controller-gen.kubebuilder.io/version: v0.23.0
   name: backends.config.haproxy.com
 spec:
   group: config.haproxy.com
@@ -111,6 +111,10 @@ spec:
                     items:
                       type: string
                     type: array
+                  customName:
+                    description: CustomName allows setting the cookie name as-is.
+                      When empty, Name is hashed and used as before.
+                    type: string
                   domain:
                     description: |-
                       Domain specify the domain at which a cookie is inserted. You can specify
@@ -118,10 +122,6 @@ spec:
                     items:
                       type: string
                     type: array
-                  customName:
-                    description: CustomName allows setting the cookie name as-is.
-                      When empty, Name is hashed and used as before.
-                    type: string
                   dynamic:
                     description: |-
                       Dynamic activates dynamic cookies, when used, a session cookie is dynamically created for each server,
@@ -231,7 +231,9 @@ spec:
                               description: ConfigMapKeyRef selects a key of a ConfigMap.
                               properties:
                                 key:
-                                  description: The key to select.
+                                  description: |-
+                                    The key to select from the ConfigMap's Data field.
+                                    Keys in the BinaryData field are not currently propagated to container env vars.
                                   type: string
                                 name:
                                   default: ""
@@ -324,7 +326,9 @@ spec:
                               description: ConfigMapKeyRef selects a key of a ConfigMap
                               properties:
                                 key:
-                                  description: The key to select.
+                                  description: |-
+                                    The key to select from the ConfigMap's Data field.
+                                    Keys in the BinaryData field are not currently propagated to container env vars.
                                   type: string
                                 name:
                                   default: ""
@@ -483,7 +487,9 @@ spec:
                                       description: Selects a key of a ConfigMap.
                                       properties:
                                         key:
-                                          description: The key to select.
+                                          description: |-
+                                            The key to select from the ConfigMap's Data field.
+                                            Keys in the BinaryData field are not currently propagated to container env vars.
                                           type: string
                                         name:
                                           default: ""
@@ -915,7 +921,9 @@ spec:
                                       description: Selects a key of a ConfigMap.
                                       properties:
                                         key:
-                                          description: The key to select.
+                                          description: |-
+                                            The key to select from the ConfigMap's Data field.
+                                            Keys in the BinaryData field are not currently propagated to container env vars.
                                           type: string
                                         name:
                                           default: ""
@@ -1127,7 +1135,9 @@ spec:
                                       description: Selects a key of a ConfigMap.
                                       properties:
                                         key:
-                                          description: The key to select.
+                                          description: |-
+                                            The key to select from the ConfigMap's Data field.
+                                            Keys in the BinaryData field are not currently propagated to container env vars.
                                           type: string
                                         name:
                                           default: ""
@@ -1321,10 +1331,6 @@ spec:
                 - http
                 - tcp
                 type: string
-              redispatch:
-                description: Redispatch enable or disable session redistribution in
-                  case of connection failure
-                type: boolean
               options:
                 description: Options contains additional backend options.
                 properties:
@@ -1332,6 +1338,10 @@ spec:
                     description: LogHealthChecks enables logging of health checks.
                     type: boolean
                 type: object
+              redispatch:
+                description: Redispatch enable or disable session redistribution in
+                  case of connection failure
+                type: boolean
               serverTemplates:
                 description: ServerTemplates defines the backend server templates
                   and its configuration.
@@ -1398,6 +1408,9 @@ spec:
                             along with the Common Name from the subject of the client certificate (if any), is added to the PROXY protocol header.
                           type: boolean
                       type: object
+                    backup:
+                      description: Backup marks the server as a backup server.
+                      type: boolean
                     check:
                       description: Check configures the health checks of the server.
                       properties:
@@ -1412,18 +1425,18 @@ spec:
                             This value defaults to 3 if unspecified.
                           format: int64
                           type: integer
-                        port:
-                          description: Port specifies a port for health checks
-                            that differs from the server port.
-                          format: int64
-                          maximum: 65535
-                          minimum: 1
-                          type: integer
                         inter:
                           description: Inter sets the interval between two consecutive
                             health checks. If left unspecified, the delay defaults
                             to 2000 ms.
                           type: string
+                        port:
+                          description: Port specifies a port for health checks that
+                            differs from the server port.
+                          format: int64
+                          maximum: 65535
+                          minimum: 1
+                          type: integer
                         rise:
                           description: |-
                             Rise specifies the number of consecutive successful health checks after a server will be considered as operational.
@@ -1437,9 +1450,6 @@ spec:
                       description: CheckSNI This option allows you to specify the
                         SNI to be used when doing health checks over SSL
                       type: string
-                    backup:
-                      description: Backup marks the server as a backup server.
-                      type: boolean
                     cookie:
                       description: Cookie sets the cookie value assigned to the server.
                       type: boolean
@@ -1530,7 +1540,9 @@ spec:
                                       a ConfigMap
                                     properties:
                                       key:
-                                        description: The key to select.
+                                        description: |-
+                                          The key to select from the ConfigMap's Data field.
+                                          Keys in the BinaryData field are not currently propagated to container env vars.
                                         type: string
                                       name:
                                         default: ""
@@ -1616,7 +1628,9 @@ spec:
                                       a ConfigMap
                                     properties:
                                       key:
-                                        description: The key to select.
+                                        description: |-
+                                          The key to select from the ConfigMap's Data field.
+                                          Keys in the BinaryData field are not currently propagated to container env vars.
                                         type: string
                                       name:
                                         default: ""
@@ -1707,9 +1721,9 @@ spec:
                             to deciphered contents. SSLv3 is disabled per default, set MinVersion to SSLv3
                             to enable it.
                           type: boolean
-                        minVersion:
+                        maxVersion:
                           description: |-
-                            MinVersion enforces use of the specified version or upper on SSL connections
+                            MaxVersion enforces use of the specified version or lower on SSL connections
                             instantiated from this listener.
                           enum:
                           - SSLv3
@@ -1718,9 +1732,9 @@ spec:
                           - TLSv1.2
                           - TLSv1.3
                           type: string
-                        maxVersion:
+                        minVersion:
                           description: |-
-                            MaxVersion enforces use of the specified version or lower on SSL connections
+                            MinVersion enforces use of the specified version or upper on SSL connections
                             instantiated from this listener.
                           enum:
                           - SSLv3
@@ -1845,6 +1859,9 @@ spec:
                         IPv6 address.
                       pattern: ^[^\s]+$
                       type: string
+                    backup:
+                      description: Backup marks the server as a backup server.
+                      type: boolean
                     check:
                       description: Check configures the health checks of the server.
                       properties:
@@ -1859,18 +1876,18 @@ spec:
                             This value defaults to 3 if unspecified.
                           format: int64
                           type: integer
-                        port:
-                          description: Port specifies a port for health checks
-                            that differs from the server port.
-                          format: int64
-                          maximum: 65535
-                          minimum: 1
-                          type: integer
                         inter:
                           description: Inter sets the interval between two consecutive
                             health checks. If left unspecified, the delay defaults
                             to 2000 ms.
                           type: string
+                        port:
+                          description: Port specifies a port for health checks that
+                            differs from the server port.
+                          format: int64
+                          maximum: 65535
+                          minimum: 1
+                          type: integer
                         rise:
                           description: |-
                             Rise specifies the number of consecutive successful health checks after a server will be considered as operational.
@@ -1884,9 +1901,6 @@ spec:
                       description: CheckSNI This option allows you to specify the
                         SNI to be used when doing health checks over SSL
                       type: string
-                    backup:
-                      description: Backup marks the server as a backup server.
-                      type: boolean
                     cookie:
                       description: Cookie sets the cookie value assigned to the server.
                       type: boolean
@@ -1963,7 +1977,9 @@ spec:
                                       a ConfigMap
                                     properties:
                                       key:
-                                        description: The key to select.
+                                        description: |-
+                                          The key to select from the ConfigMap's Data field.
+                                          Keys in the BinaryData field are not currently propagated to container env vars.
                                         type: string
                                       name:
                                         default: ""
@@ -2049,7 +2065,9 @@ spec:
                                       a ConfigMap
                                     properties:
                                       key:
-                                        description: The key to select.
+                                        description: |-
+                                          The key to select from the ConfigMap's Data field.
+                                          Keys in the BinaryData field are not currently propagated to container env vars.
                                         type: string
                                       name:
                                         default: ""
@@ -2140,9 +2158,9 @@ spec:
                             to deciphered contents. SSLv3 is disabled per default, set MinVersion to SSLv3
                             to enable it.
                           type: boolean
-                        minVersion:
+                        maxVersion:
                           description: |-
-                            MinVersion enforces use of the specified version or upper on SSL connections
+                            MaxVersion enforces use of the specified version or lower on SSL connections
                             instantiated from this listener.
                           enum:
                           - SSLv3
@@ -2151,9 +2169,9 @@ spec:
                           - TLSv1.2
                           - TLSv1.3
                           type: string
-                        maxVersion:
+                        minVersion:
                           description: |-
-                            MaxVersion enforces use of the specified version or lower on SSL connections
+                            MinVersion enforces use of the specified version or upper on SSL connections
                             instantiated from this listener.
                           enum:
                           - SSLv3

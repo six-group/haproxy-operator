@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  GO_VERSION: ~1.26.3
+  GO_VERSION: ~1.27.5
 
 jobs:
   basic:
@@ -23,7 +23,7 @@ jobs:
           cache: false
       - uses: actions/checkout@v7
       - run: go mod tidy && git diff --exit-code go.mod go.sum
-      - run: go run github.com/elastic/crd-ref-docs@v0.2.0 --config docs/config.yaml --renderer=markdown --output-path docs/api-reference.md --source-path=apis
+      - run: go run github.com/elastic/crd-ref-docs@v0.3.0 --config docs/config.yaml --renderer=markdown --output-path docs/api-reference.md --source-path=apis
   helm:
     name: helm-lint
     runs-on: ubuntu-latest
@@ -43,7 +43,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.12.2
+          version: v2.16.0
   ginkgo:
     name: unit-test
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
       - uses: actions/checkout@v7
-      - run: go run github.com/onsi/ginkgo/v2/ginkgo@v2.29.0 -r --randomize-all --randomize-suites --race --trace --fail-on-pending --keep-going --vet off --cover
+      - run: go run github.com/onsi/ginkgo/v2/ginkgo@v2.36.0 -r --randomize-all --randomize-suites --race --trace --fail-on-pending --keep-going --vet off --cover
       - run: cat coverprofile.out | grep -v "zz_generated." > coverprofile.out.filtered
       #- uses: coverallsapp/github-action@v2
       #  with:

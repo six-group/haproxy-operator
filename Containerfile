@@ -1,4 +1,4 @@
-FROM golang:1.26.3-bookworm as builder
+FROM golang:1.27.5-bookworm as builder
 
 WORKDIR /workspace
 COPY . /workspace

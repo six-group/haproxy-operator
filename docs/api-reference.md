@@ -56,6 +56,22 @@ Backend is the Schema for the backend API
 | `spec` _[BackendSpec](#backendspec)_ |  |  |  |
 
 
+#### BackendOptions
+
+
+
+
+
+
+
+_Appears in:_
+- [BackendSpec](#backendspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `logHealthChecks` _boolean_ | LogHealthChecks enables logging of health checks. |  | Optional: \{\} <br /> |
+
+
 #### BackendReference
 
 
@@ -109,21 +125,6 @@ _Appears in:_
 | `cookie` _[Cookie](#cookie)_ | Cookie enables cookie-based persistence in a backend. |  | Optional: \{\} <br /> |
 | `httpchk` _[HTTPChk](#httpchk)_ | HTTPChk Enables HTTP protocol to check on the servers health |  | Optional: \{\} <br /> |
 | `tcpCheck` _boolean_ | TCPCheck Perform health checks using tcp-check send/expect sequences |  | Optional: \{\} <br /> |
-
-
-#### BackendOptions
-
-
-
-
-
-
-_Appears in:_
-- [BackendSpec](#backendspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `logHealthChecks` _boolean_ | LogHealthChecks enables logging of health checks. |  | Optional: \{\} <br /> |
 
 
 #### BackendSwitchingRule
@@ -1003,6 +1004,7 @@ _Appears in:_
 - [HTTPPathRule](#httppathrule)
 - [Redirect](#redirect)
 - [ReplacePath](#replacepath)
+- [ReplaceValue](#replacevalue)
 - [TCPRequestRule](#tcprequestrule)
 
 | Field | Description | Default | Validation |
@@ -1281,24 +1283,9 @@ _Appears in:_
 | `timeouts` _object (keys:string, values:[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#duration-v1-meta))_ | Timeouts: check, client, client-fin, connect, http-keep-alive, http-request, queue, server, server-fin, tunnel.<br />The timeout value specified in milliseconds by default, but can be in any other unit if the number is suffixed by the unit.<br />More info: https://cbonte.github.io/haproxy-dconv/2.6/configuration.html | \{ client:5s connect:5s server:10s \} |  |
 | `retries` _integer_ | Retries sets the maximum number of retries on a connection failure. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `logging` _[DefaultsLoggingConfiguration](#defaultsloggingconfiguration)_ | Logging is used to configure default logging for all proxies. |  | Optional: \{\} <br /> |
-| `options` _[DefaultsOptions](#defaultsoptions)_ | Options configures additional HAProxy defaults options. |  | Optional: \{\} <br /> |
+| `options` _[DefaultsOptions](#defaultsoptions)_ | Options contains additional defaults options.<br />Options configures additional HAProxy defaults options. |  | Optional: \{\} <br /> |
 | `h1CaseAdjustBogusServer` _boolean_ | H1CaseAdjustBogusServer enables h1-case-adjust-bogus-server in the defaults section. |  | Optional: \{\} <br /> |
 | `additionalParameters` _string_ | AdditionalParameters can be used to specify any further configuration statements which are not covered in this section explicitly. |  | Optional: \{\} <br /> |
-
-
-#### DefaultsOptions
-
-
-
-
-
-
-_Appears in:_
-- [DefaultsConfiguration](#defaultsconfiguration)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `redispatch` _boolean_ | Redispatch enables or disables redispatching in defaults. |  | Optional: \{\} <br /> |
 
 
 #### DefaultsLoggingConfiguration
@@ -1326,6 +1313,7 @@ _Appears in:_
 
 
 
+
 _Appears in:_
 - [DefaultsConfiguration](#defaultsconfiguration)
 
@@ -1335,7 +1323,7 @@ _Appears in:_
 | `logHealthChecks` _boolean_ | LogHealthChecks enables logging of health checks. |  | Optional: \{\} <br /> |
 | `dontlognull` _boolean_ | Dontlognull controls logging of null connections. |  | Optional: \{\} <br /> |
 | `dontlogNormal` _boolean_ | DontlogNormal controls logging of normal traffic. |  | Optional: \{\} <br /> |
-| `httpLogClf` _boolean_ | HTTPLogCLF enables HTTP logging in CLF format (emits `option httplog clf`). |  | Optional: \{\} <br /> |
+| `httpLogClf` _boolean_ | HTTPLogCLF enables HTTP logging in CLF format. |  | Optional: \{\} <br /> |
 | `redispatch` _boolean_ | Redispatch enables or disables redispatching in defaults. |  | Optional: \{\} <br /> |
 
 
@@ -1607,7 +1595,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `nodeSelector` _object (keys:string, values:string)_ | NodeSelector is a selector which must be true for the pod to fit on a node. |  | Optional: \{\} <br /> |
-| `enforcePodAntiAffinity` _boolean_ | EnforcePodAntiAffinity prevents pods of the same Instance from being scheduled on the same node. Pods remain Pending when no distinct node is available. |  | Optional: \{\} <br /> |
+| `enforcePodAntiAffinity` _boolean_ | EnforcePodAntiAffinity prevents pods of the same Instance from being scheduled on the same node.<br />Pods remain Pending when no distinct node is available. |  | Optional: \{\} <br /> |
 | `antiAffinity` _[PodAntiAffinityRule](#podantiaffinityrule)_ | AntiAffinity prevents pods selected by MatchLabels from being scheduled in the same topology domain. |  | Optional: \{\} <br /> |
 | `topologySpreadConstraints` _[TopologySpreadConstraint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#topologyspreadconstraint-v1-core) array_ | TopologySpreadConstraints describes how a group of pods ought to spread across topology<br />domains. Scheduler will schedule pods in a way which abides by the constraints. |  | Optional: \{\} <br /> |
 
