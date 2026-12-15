@@ -29,7 +29,7 @@ type Reconciler struct {
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	object, ok := (r.Object.DeepCopyObject()).(configv1alpha1.Object)
+	object, ok := r.Object.DeepCopyObject().(configv1alpha1.Object)
 	if !ok {
 		logger.Error(fmt.Errorf("interface conversion: %s is not v1alpha1.Object", reflect.TypeOf(r.Object)), "")
 		return ctrl.Result{}, nil
