@@ -46,6 +46,12 @@ type InstanceSpec struct {
 	// Sidecars additional sidecar containers
 	// +optional
 	Sidecars []corev1.Container `json:"sidecars,omitempty"`
+	// Volumes additional volumes added to the pod
+	// +optional
+	Volumes []corev1.Volume `json:"volumes,omitempty"`
+	// VolumeMounts additional volume mounts for the haproxy container
+	// +optional
+	VolumeMounts []corev1.VolumeMount `json:"volumeMounts,omitempty"`
 	// ServiceAccountName is the name of the ServiceAccount to use to run this Instance.
 	// +optional
 	ServiceAccountName string `json:"serviceAccountName,omitempty"`

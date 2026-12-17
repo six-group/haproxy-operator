@@ -301,6 +301,9 @@ func (r *Reconciler) reconcileStatefulSet(ctx context.Context, instance *proxyv1
 		})
 	}
 
+	statefulset.Spec.Template.Spec.Volumes = append(statefulset.Spec.Template.Spec.Volumes, instance.Spec.Volumes...)
+	statefulset.Spec.Template.Spec.Containers[0].VolumeMounts = append(statefulset.Spec.Template.Spec.Containers[0].VolumeMounts, instance.Spec.VolumeMounts...)
+
 	statefulset.Spec.Template.Spec.InitContainers = append(statefulset.Spec.Template.Spec.InitContainers, instance.Spec.InitContainers...)
 	statefulset.Spec.Template.Spec.Containers = append(statefulset.Spec.Template.Spec.Containers, instance.Spec.Sidecars...)
 
