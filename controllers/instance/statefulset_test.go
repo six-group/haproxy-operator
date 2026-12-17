@@ -9,6 +9,7 @@ import (
 	proxyv1alpha1 "github.com/six-group/haproxy-operator/apis/proxy/v1alpha1"
 	"github.com/six-group/haproxy-operator/pkg/utils"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/uuid"
@@ -92,6 +93,82 @@ var _ = Describe("Reconcile", Label("controller"), func() {
 				"    sleep 5\n  done\n\n  echo 'IP 10.158.182.27 assignment verified, waiting 5 seconds before continuing...'\n\n" +
 				"  sleep 5\n\n  echo -n \"BIND_ADDRESS=10.158.182.27\" > /var/lib/haproxy/run/env\n  cat /var/lib/haproxy/run/env\n  exit 0\nfi\n\nexit 1\n"))
 			Ω(statefulSet.Spec.Template.Spec.Containers[0].Env).Should(HaveLen(4))
+		})
+
+		It("adds additional volumes and volume mounts to the haproxy container", func() {
+			proxy.Spec.Volumes = []corev1.Volume{
+				{
+					Name: "trust-bundle",
+					VolumeSource: corev1.VolumeSource{
+						ConfigMap: &corev1.ConfigMapVolumeSource{
+							LocalObjectReference: corev1.LocalObjectReference{Name: "trust-bundle"},
+							Items: []corev1.KeyToPath{
+								{Key: "ca-bundle.crt", Path: "ca-certificates.crt"},
+							},
+						},
+					},
+				},
+			}
+			proxy.Spec.VolumeMounts = []corev1.VolumeMount{
+				{
+					Name:      "trust-bundle",
+					MountPath: "/etc/ssl/certs/ca-certificates.crt",
+					SubPath:   "ca-certificates.crt",
+					ReadOnly:  true,
+				},
+			}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+			r := Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+
+			Ω(r.reconcileStatefulSet(ctx, proxy)).Should(Succeed())
+
+			statefulSet := &appsv1.StatefulSet{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy"}, statefulSet)).Should(Succeed())
+			podSpec := statefulSet.Spec.Template.Spec
+
+			Ω(podSpec.Volumes).Should(ContainElement(proxy.Spec.Volumes[0]))
+			// operator managed volumes must be preserved
+			volumeNames := []string{}
+			for _, v := range podSpec.Volumes {
+				volumeNames = append(volumeNames, v.Name)
+			}
+			Ω(volumeNames).Should(ContainElements("haproxy-run", "haproxy-config", "trust-bundle"))
+
+			Ω(podSpec.Containers[0].Name).Should(Equal("haproxy"))
+			Ω(podSpec.Containers[0].VolumeMounts).Should(ContainElement(proxy.Spec.VolumeMounts[0]))
+			mountNames := []string{}
+			for _, m := range podSpec.Containers[0].VolumeMounts {
+				mountNames = append(mountNames, m.Name)
+			}
+			Ω(mountNames).Should(ContainElements("haproxy-run", "haproxy-config", "trust-bundle"))
+
+			// the additional mounts are only added to the haproxy container
+			Ω(podSpec.Containers).Should(HaveLen(2))
+			for _, m := range podSpec.Containers[1].VolumeMounts {
+				Ω(m.Name).ShouldNot(Equal("trust-bundle"))
+			}
+		})
+
+		It("does not add additional volumes or volume mounts by default", func() {
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+			r := Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+
+			Ω(r.reconcileStatefulSet(ctx, proxy)).Should(Succeed())
+
+			statefulSet := &appsv1.StatefulSet{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy"}, statefulSet)).Should(Succeed())
+			podSpec := statefulSet.Spec.Template.Spec
+
+			// haproxy-run, haproxy-config, rsyslog-config, rsyslog-run
+			Ω(podSpec.Volumes).Should(HaveLen(4))
+			// haproxy-run, haproxy-config, rsyslog-run
+			Ω(podSpec.Containers[0].VolumeMounts).Should(HaveLen(3))
 		})
 
 		It("enforces one pod per node when requested", func() {
