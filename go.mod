@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/go-openapi/strfmt v0.27.5
-	github.com/haproxytech/client-native/v6 v6.4.7
+	github.com/haproxytech/client-native/v6 v6.4.8
 	github.com/onsi/ginkgo/v2 v2.36.0
 	github.com/onsi/gomega v1.45.0
 	github.com/openshift/api v0.0.0-20260520140448-0ed3b0125858 // latest commit of branch https://github.com/openshift/api/tree/release-4.21
