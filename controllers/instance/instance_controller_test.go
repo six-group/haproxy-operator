@@ -687,6 +687,35 @@ var _ = Describe("Reconcile", Label("controller"), func() {
 			Ω(pods.Items).ShouldNot(BeEmpty())
 			Ω(pods.Items[0].Annotations).ShouldNot(BeEmpty())
 		})
+		It("adds pod annotations from instance spec", func() {
+			proxy.Spec.Annotations = map[string]string{
+				"annotation-test": "ok",
+			}
+			haPod1.Annotations = map[string]string{
+				"annotation-test": "ok",
+			}
+
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+			r := instance.Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+			result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Name: proxy.Name, Namespace: proxy.Namespace}})
+			Ω(err).ShouldNot(HaveOccurred())
+			Ω(result).ShouldNot(BeNil())
+
+			statefulSet := &appsv1.StatefulSet{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy"}, statefulSet)).ShouldNot(HaveOccurred())
+			Ω(statefulSet.Annotations).Should(BeEmpty())
+			Ω(statefulSet.Spec.Template.ObjectMeta.Annotations).Should(Equal(map[string]string{
+				"annotation-test": "ok",
+			}))
+
+			pod := &corev1.Pod{}
+			Ω(cli.Get(ctx, client.ObjectKeyFromObject(haPod1), pod)).ShouldNot(HaveOccurred())
+			Ω(pod.Annotations["annotation-test"]).Should(Equal("ok"))
+			Ω(pod.Annotations["haproxy.operator/checksum"]).ShouldNot(BeEmpty())
+		})
 		It("add pdb", func() {
 			proxy.Spec.PodDisruptionBudget.MaxUnavailable = &intstr.IntOrString{IntVal: 2}
 			proxy.Spec.PodDisruptionBudget.MinAvailable = &intstr.IntOrString{IntVal: 3}

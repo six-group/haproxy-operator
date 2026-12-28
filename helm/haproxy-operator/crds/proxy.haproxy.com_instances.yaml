@@ -44,6 +44,12 @@ spec:
                   numbers less than 1024.
                 nullable: true
                 type: boolean
+              annotations:
+                additionalProperties:
+                  type: string
+                description: Annotations additional annotations for the ha-proxy pods
+                nullable: true
+                type: object
               configuration:
                 description: Configuration is used to bootstrap the global and defaults
                   section of the HAProxy configuration.

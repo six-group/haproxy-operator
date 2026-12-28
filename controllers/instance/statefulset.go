@@ -102,7 +102,7 @@ func (r *Reconciler) reconcileStatefulSet(ctx context.Context, instance *proxyv1
 		Template: corev1.PodTemplateSpec{
 			ObjectMeta: metav1.ObjectMeta{
 				Labels:      utils.GetPodLabels(instance),
-				Annotations: map[string]string{},
+				Annotations: utils.GetPodAnnotations(instance),
 			},
 			Spec: corev1.PodSpec{
 				ServiceAccountName: instance.Spec.ServiceAccountName,

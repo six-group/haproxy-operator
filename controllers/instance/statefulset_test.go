@@ -222,5 +222,65 @@ var _ = Describe("Reconcile", Label("controller"), func() {
 				"group": "b",
 			}))
 		})
+
+		It("adds additional annotations to the haproxy pods", func() {
+			proxy.Spec.Annotations = map[string]string{
+				"example.com/annotation-a": "value-a",
+				"example.com/annotation-b": "value-b",
+			}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+			r := Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+
+			Ω(r.reconcileStatefulSet(ctx, proxy)).Should(Succeed())
+
+			statefulSet := &appsv1.StatefulSet{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy"}, statefulSet)).Should(Succeed())
+			Ω(statefulSet.Annotations).Should(BeEmpty())
+			Ω(statefulSet.Spec.Template.ObjectMeta.Annotations).Should(Equal(map[string]string{
+				"example.com/annotation-a": "value-a",
+				"example.com/annotation-b": "value-b",
+			}))
+		})
+
+		It("does not add pod annotations by default", func() {
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+			r := Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+
+			Ω(r.reconcileStatefulSet(ctx, proxy)).Should(Succeed())
+
+			statefulSet := &appsv1.StatefulSet{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy"}, statefulSet)).Should(Succeed())
+			Ω(statefulSet.Spec.Template.ObjectMeta.Annotations).Should(BeEmpty())
+		})
+
+		It("updates pod annotations when instance annotations change", func() {
+			proxy.Spec.Annotations = map[string]string{
+				"example.com/annotation-a": "value-a",
+			}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(initObjs...).WithStatusSubresource(initObjs...).Build()
+			r := Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+
+			Ω(r.reconcileStatefulSet(ctx, proxy)).Should(Succeed())
+
+			proxy.Spec.Annotations = map[string]string{
+				"example.com/annotation-b": "value-b",
+			}
+			Ω(r.reconcileStatefulSet(ctx, proxy)).Should(Succeed())
+
+			statefulSet := &appsv1.StatefulSet{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy"}, statefulSet)).Should(Succeed())
+			Ω(statefulSet.Spec.Template.ObjectMeta.Annotations).Should(Equal(map[string]string{
+				"example.com/annotation-b": "value-b",
+			}))
+		})
 	})
 })
