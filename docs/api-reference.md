@@ -1521,6 +1521,7 @@ _Appears in:_
 | `imagePullPolicy` _[PullPolicy](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#pullpolicy-v1-core)_ | ImagePullPolicy one of Always, Never, IfNotPresent. |  | Optional: \{\} <br /> |
 | `metrics` _[Metrics](#metrics)_ | Metrics defines the metrics endpoint and scraping configuration. |  | Optional: \{\} <br /> |
 | `labels` _object (keys:string, values:string)_ | Labels additional labels for the ha-proxy pods |  | Optional: \{\} <br /> |
+| `annotations` _object (keys:string, values:string)_ | Annotations additional annotations for the ha-proxy pods |  | Optional: \{\} <br /> |
 | `env` _object (keys:string, values:string)_ | Env additional environment variables |  | Optional: \{\} <br /> |
 | `readinessProbe` _[Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#probe-v1-core)_ | ReadinessProbe the readiness probe for the main container |  | Optional: \{\} <br /> |
 | `livenessProbe` _[Probe](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.32/#probe-v1-core)_ | LivenessProbe the liveness probe for the main container |  | Optional: \{\} <br /> |

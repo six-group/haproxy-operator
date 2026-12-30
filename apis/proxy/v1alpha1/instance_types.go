@@ -77,6 +77,10 @@ type InstanceSpec struct {
 	// +optional
 	// +nullable
 	Labels map[string]string `json:"labels,omitempty"`
+	// Annotations additional annotations for the ha-proxy pods
+	// +optional
+	// +nullable
+	Annotations map[string]string `json:"annotations,omitempty"`
 	// Env additional environment variables
 	// +optional
 	// +nullable
