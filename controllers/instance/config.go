@@ -47,7 +47,7 @@ func (r *Reconciler) reconcileConfig(ctx context.Context, instance *proxyv1alpha
 		return "", err
 	}
 
-	errorFiles, err := r.generateErrorFiles(ctx, instance, frontends, backends)
+	errorFiles, err := r.generateErrorFiles(ctx, instance, listens, frontends, backends)
 	if err != nil {
 		return "", err
 	}
@@ -367,10 +367,18 @@ func (r *Reconciler) generateBackendMappingFiles(ctx context.Context, instance *
 	return files, nil
 }
 
-func (r *Reconciler) generateErrorFiles(ctx context.Context, instance *proxyv1alpha1.Instance, frontends *configv1alpha1.FrontendList, backends *configv1alpha1.BackendList) (map[string]string, error) {
+func (r *Reconciler) generateErrorFiles(ctx context.Context, instance *proxyv1alpha1.Instance, listens *configv1alpha1.ListenList, frontends *configv1alpha1.FrontendList, backends *configv1alpha1.BackendList) (map[string]string, error) {
 	files := map[string]string{}
 
 	var list []configv1alpha1.StaticHTTPFile
+	for _, ef := range instance.Spec.Configuration.Defaults.ErrorFiles {
+		list = append(list, ef.File)
+	}
+	for _, listen := range listens.Items {
+		for _, ef := range listen.Spec.ErrorFiles {
+			list = append(list, ef.File)
+		}
+	}
 	for _, frontend := range frontends.Items {
 		for _, ef := range frontend.Spec.ErrorFiles {
 			list = append(list, ef.File)
