@@ -598,6 +598,141 @@ var _ = Describe("Reconcile", Label("controller"), func() {
 			Ω(string(secret.Data["route.name4.crt"])).Should(Equal("Key\n\nCertificate\n\nCAcertificate"))
 			Ω(string(secret.Data["route.name.tcp.ocsp"])).Should(Equal("OCSP Response Data: ..."))
 		})
+		It("should create error files of listens", func() {
+			configMap := &corev1.ConfigMap{
+				ObjectMeta: metav1.ObjectMeta{Name: "error-pages", Namespace: "foo"},
+				Data:       map[string]string{"504": "HTTP/1.1 504 Gateway Timeout\r\n\r\nlate"},
+			}
+			listen.Spec.ErrorFiles = []*configv1alpha1.ErrorFile{
+				{Code: 503, File: configv1alpha1.StaticHTTPFile{Name: "sorry", Value: new("HTTP/1.1 503 Service Unavailable\r\n\r\nsorry")}},
+				{Code: 504, File: configv1alpha1.StaticHTTPFile{Name: "late.http", ValueFrom: configv1alpha1.ErrorFileValueFrom{
+					ConfigMapKeyRef: &corev1.ConfigMapKeySelector{LocalObjectReference: corev1.LocalObjectReference{Name: "error-pages"}, Key: "504"},
+				}}},
+			}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(initObjs, listen, configMap)...).WithStatusSubresource(append(initObjs, listen)...).Build()
+			r := instance.Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Name: proxy.Name, Namespace: proxy.Namespace}})
+			Ω(err).ShouldNot(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy-config"}, secret)).ShouldNot(HaveOccurred())
+			Ω(string(secret.Data["haproxy.cfg"])).Should(ContainSubstring("errorfile 503 /usr/local/etc/haproxy/sorry.http"))
+			Ω(string(secret.Data["sorry.http"])).Should(Equal("HTTP/1.1 503 Service Unavailable\r\n\r\nsorry"))
+			Ω(string(secret.Data["haproxy.cfg"])).Should(ContainSubstring("errorfile 504 /usr/local/etc/haproxy/late.http"))
+			Ω(string(secret.Data["late.http"])).Should(Equal("HTTP/1.1 504 Gateway Timeout\r\n\r\nlate"))
+		})
+		It("should create certificates of server templates", func() {
+			template := func(name string) configv1alpha1.ServerTemplate {
+				return configv1alpha1.ServerTemplate{
+					Prefix: "app",
+					Num:    2,
+					FQDN:   "app.foo.svc",
+					Port:   8443,
+					ServerParams: configv1alpha1.ServerParams{SSL: &configv1alpha1.SSL{
+						Enabled:       true,
+						Verify:        "required",
+						Certificate:   &configv1alpha1.SSLCertificate{Name: name + "-client", Value: new(name + " client")},
+						CACertificate: &configv1alpha1.SSLCertificate{Name: name + "-ca", Value: new(name + " ca")},
+					}},
+				}
+			}
+			listen.Spec.ServerTemplates = []configv1alpha1.ServerTemplate{template("listen")}
+			backend.Spec.ServerTemplates = []configv1alpha1.ServerTemplate{template("backend"), {Prefix: "plain", Num: 1, FQDN: "plain.foo.svc", Port: 8080}}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(initObjs, listen)...).WithStatusSubresource(append(initObjs, listen)...).Build()
+			r := instance.Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Name: proxy.Name, Namespace: proxy.Namespace}})
+			Ω(err).ShouldNot(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy-config"}, secret)).ShouldNot(HaveOccurred())
+			for _, name := range []string{"listen", "backend"} {
+				Ω(string(secret.Data["haproxy.cfg"])).Should(ContainSubstring("ca-file /usr/local/etc/haproxy/" + name + "-ca.crt"))
+				Ω(string(secret.Data[name+"-ca.crt"])).Should(Equal(name + " ca"))
+				Ω(string(secret.Data[name+"-client.crt"])).Should(Equal(name + " client"))
+			}
+		})
+		It("should create error files of the instance defaults", func() {
+			proxy.Spec.Configuration.Defaults.ErrorFiles = []*configv1alpha1.ErrorFile{
+				{Code: 503, File: configv1alpha1.StaticHTTPFile{Name: "sorry", Value: new("HTTP/1.1 503 Service Unavailable\r\n\r\nsorry")}},
+			}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(initObjs, listen)...).WithStatusSubresource(append(initObjs, listen)...).Build()
+			r := instance.Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Name: proxy.Name, Namespace: proxy.Namespace}})
+			Ω(err).ShouldNot(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy-config"}, secret)).ShouldNot(HaveOccurred())
+			Ω(string(secret.Data["haproxy.cfg"])).Should(ContainSubstring("errorfile 503 /usr/local/etc/haproxy/sorry.http"))
+			Ω(string(secret.Data["sorry.http"])).Should(Equal("HTTP/1.1 503 Service Unavailable\r\n\r\nsorry"))
+		})
+		It("should not create certificates of server templates given by name only", func() {
+			backend.Spec.ServerTemplates = []configv1alpha1.ServerTemplate{
+				{Prefix: "app", Num: 2, FQDN: "app.foo.svc", Port: 8443, ServerParams: configv1alpha1.ServerParams{SSL: &configv1alpha1.SSL{Enabled: true, CACertificate: &configv1alpha1.SSLCertificate{Name: "ca"}}}},
+			}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(initObjs, listen)...).WithStatusSubresource(append(initObjs, listen)...).Build()
+			r := instance.Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Name: proxy.Name, Namespace: proxy.Namespace}})
+			Ω(err).ShouldNot(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy-config"}, secret)).ShouldNot(HaveOccurred())
+			Ω(string(secret.Data["haproxy.cfg"])).Should(ContainSubstring("ca-file /usr/local/etc/haproxy/ca.crt"))
+			Ω(secret.Data).ShouldNot(HaveKey("ca.crt"))
+		})
+		It("should not load certificates of server templates without ssl", func() {
+			backend.Spec.ServerTemplates = []configv1alpha1.ServerTemplate{
+				{Prefix: "app", Num: 2, FQDN: "app.foo.svc", Port: 8443, ServerParams: configv1alpha1.ServerParams{SSL: &configv1alpha1.SSL{CACertificate: &configv1alpha1.SSLCertificate{Name: "ca", Value: new("unused ca")}}}},
+			}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(initObjs, listen)...).WithStatusSubresource(append(initObjs, listen)...).Build()
+			r := instance.Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Name: proxy.Name, Namespace: proxy.Namespace}})
+			Ω(err).ShouldNot(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy-config"}, secret)).ShouldNot(HaveOccurred())
+			Ω(secret.Data).ShouldNot(HaveKey("ca.crt"))
+		})
+		It("should prefer other certificates over those of server templates", func() {
+			template := func(name string) configv1alpha1.ServerTemplate {
+				return configv1alpha1.ServerTemplate{Prefix: "app", Num: 2, FQDN: "app.foo.svc", Port: 8443, ServerParams: configv1alpha1.ServerParams{SSL: &configv1alpha1.SSL{Enabled: true, CACertificate: &configv1alpha1.SSLCertificate{Name: name, Value: new("template ca")}}}}
+			}
+			proxy.Spec.Configuration.Global.AdditionalCertificates = []configv1alpha1.SSLCertificate{{Name: "global", Value: new("global ca")}}
+			backend.Spec.Servers = append(backend.Spec.Servers, configv1alpha1.Server{Name: "s1", Address: "localhost", Port: 8443, ServerParams: configv1alpha1.ServerParams{
+				SSL: &configv1alpha1.SSL{Enabled: true, CACertificate: &configv1alpha1.SSLCertificate{Name: "server", Value: new("server ca")}},
+			}}, configv1alpha1.Server{Name: "s2", Address: "localhost", Port: 8443, ServerParams: configv1alpha1.ServerParams{
+				SSL: &configv1alpha1.SSL{Enabled: true, CACertificate: &configv1alpha1.SSLCertificate{Name: "template"}},
+			}})
+			listen.Spec.ServerTemplates = []configv1alpha1.ServerTemplate{template("global"), template("server")}
+			backend.Spec.ServerTemplates = []configv1alpha1.ServerTemplate{template("global"), template("server"), template("template")}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(initObjs, listen)...).WithStatusSubresource(append(initObjs, listen)...).Build()
+			r := instance.Reconciler{
+				Client: cli,
+				Scheme: scheme,
+			}
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Name: proxy.Name, Namespace: proxy.Namespace}})
+			Ω(err).ShouldNot(HaveOccurred())
+
+			secret := &corev1.Secret{}
+			Ω(cli.Get(ctx, client.ObjectKey{Namespace: proxy.Namespace, Name: "bar-foo-haproxy-config"}, secret)).ShouldNot(HaveOccurred())
+			Ω(string(secret.Data["global.crt"])).Should(Equal("global ca"))
+			Ω(string(secret.Data["server.crt"])).Should(Equal("server ca"))
+			Ω(string(secret.Data["template.crt"])).Should(Equal("template ca"))
+		})
 		It("should create backend mapping", func() {
 			cli := fake.NewClientBuilder().WithScheme(scheme).WithObjects(append(initObjs, frontendWithBackendSwitching)...).WithStatusSubresource(append(initObjs, frontendWithBackendSwitching)...).Build()
 			r := instance.Reconciler{

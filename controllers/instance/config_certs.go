@@ -44,7 +44,7 @@ func (r *Reconciler) generateCertificates(ctx context.Context, instance *proxyv1
 			certificates[certificate.FilePath()] = data
 		}
 
-		for _, certificate := range extractSLCCertificatesFromBackend(listen.ToBackend()) {
+		for _, certificate := range extractSLCCertificatesFromBackend(listen.ToBackend(), certificates) {
 			data, err := r.loadSSLCertificateValueData(ctx, instance, certificate)
 			if err != nil {
 				listen.Status.Phase = configv1alpha1.StatusPhaseError
@@ -52,7 +52,9 @@ func (r *Reconciler) generateCertificates(ctx context.Context, instance *proxyv1
 				return certificates, multierr.Combine(err, r.Status().Update(ctx, &listen))
 			}
 
-			certificates[certificate.FilePath()] = data
+			if data != "" || certificates[certificate.FilePath()] == "" {
+				certificates[certificate.FilePath()] = data
+			}
 		}
 	}
 
@@ -74,7 +76,7 @@ func (r *Reconciler) generateCertificates(ctx context.Context, instance *proxyv1
 	for i := range backends.Items {
 		backend := backends.Items[i]
 
-		for _, certificate := range extractSLCCertificatesFromBackend(&backend) {
+		for _, certificate := range extractSLCCertificatesFromBackend(&backend, certificates) {
 			data, err := r.loadSSLCertificateValueData(ctx, instance, certificate)
 			if err != nil {
 				backend.Status.Phase = configv1alpha1.StatusPhaseError
@@ -82,7 +84,9 @@ func (r *Reconciler) generateCertificates(ctx context.Context, instance *proxyv1
 				return certificates, multierr.Combine(err, r.Status().Update(ctx, &backend))
 			}
 
-			certificates[certificate.FilePath()] = data
+			if data != "" || certificates[certificate.FilePath()] == "" {
+				certificates[certificate.FilePath()] = data
+			}
 		}
 	}
 
@@ -279,8 +283,21 @@ func extractSLCCertificatesFromFrontend(frontend *configv1alpha1.Frontend) []*co
 	return certificates
 }
 
-func extractSLCCertificatesFromBackend(backend *configv1alpha1.Backend) []*configv1alpha1.SSLCertificate {
+func extractSLCCertificatesFromBackend(backend *configv1alpha1.Backend, loaded map[string]string) []*configv1alpha1.SSLCertificate {
 	var certificates []*configv1alpha1.SSLCertificate
+
+	// Server templates come first and skip loaded files, so that any other certificate with the same name is used.
+	for _, template := range backend.Spec.ServerTemplates {
+		if template.SSL == nil || !template.SSL.Enabled {
+			continue
+		}
+
+		for _, certificate := range []*configv1alpha1.SSLCertificate{template.SSL.Certificate, template.SSL.CACertificate} {
+			if certificate != nil && (certificate.Value != nil || len(certificate.ValueFrom) > 0) && loaded[certificate.FilePath()] == "" {
+				certificates = append(certificates, certificate)
+			}
+		}
+	}
 
 	for _, server := range backend.Spec.Servers {
 		if server.SSL == nil {
